@@ -1,4 +1,3 @@
-import json
 import random
 import sys
 from pathlib import Path
@@ -6,7 +5,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
 
 
 # Make the project root importable
@@ -103,6 +101,23 @@ def main():
     y_validation = outcome.loc[validation_rows]
     y_test = outcome.loc[test_rows]
 
+    test_row_ids = (
+        data["training_table"]
+        .loc[test_rows, "row_id"]
+        .reset_index(drop=True)
+    )
+
+    test_reference = pd.DataFrame({
+        "row_id": test_row_ids,
+        "treatment": treatment.loc[test_rows].reset_index(drop=True),
+        "outcome": outcome.loc[test_rows].reset_index(drop=True),
+    })
+
+    test_reference.to_csv(
+        PREDICTIONS_DIR / "test_reference.csv",
+        index=False
+    )
+
     # ---------------------------------------------------------
     # Logistic Regression
     # ---------------------------------------------------------
@@ -135,11 +150,22 @@ def main():
         logistic_results
     )
 
+    logistic_predictions = pd.DataFrame({
+        "row_id": test_row_ids,
+        "probability": logistic_results["test_probability"],
+        "prediction": logistic_results["test_prediction"],
+    })
+
+    logistic_predictions.to_csv(
+        PREDICTIONS_DIR / "logistic_predictions.csv",
+        index=False
+    )
+
 
     print("------ Logistic Regression End--------")
 
     # ---------------------------------------------------------
-    # 
+    # LightGBM
     # ---------------------------------------------------------
 
     print("------ LightGBM Start--------")
@@ -168,6 +194,17 @@ def main():
     evaluate_and_print(
         "LightGBM",
         lightgbm_results
+    )
+
+    lightgbm_predictions = pd.DataFrame({
+        "row_id": test_row_ids,
+        "probability": lightgbm_results["test_probability"],
+        "prediction": lightgbm_results["test_prediction"],
+    })
+
+    lightgbm_predictions.to_csv(
+        PREDICTIONS_DIR / "lightgbm_predictions.csv",
+        index=False
     )
     print("------ LightGBM End--------")
 
@@ -210,16 +247,23 @@ def main():
         )
     )
 
-    t_learner_potential_outcomes.to_csv(
-        PREDICTIONS_DIR
-        / "t_learner_potential_outcomes.csv",
-        index=False
-    )
-
     print("\nT-Learner")
     print("Test accuracy:", t_learner_metrics["accuracy"])
     print("Test ROC-AUC:", t_learner_metrics["roc_auc"])
     print("Test log loss:", t_learner_metrics["log_loss"])
+
+    t_learner_output = pd.concat(
+        [
+            test_row_ids.to_frame(),
+            t_learner_potential_outcomes.reset_index(drop=True)
+        ],
+        axis=1
+    )
+
+    t_learner_output.to_csv(
+        PREDICTIONS_DIR / "t_learner_potential_outcomes.csv",
+        index=False
+    )
 
     print("------ T-Learner End--------")
     # ---------------------------------------------------------
@@ -318,6 +362,19 @@ def main():
     print("Test accuracy:", neural_metrics["accuracy"])
     print("Test ROC-AUC:", neural_metrics["roc_auc"])
     print("Test log loss:", neural_metrics["log_loss"])
+
+    neural_output = pd.concat(
+        [
+            test_row_ids.to_frame(),
+            neural_potential_outcomes.reset_index(drop=True)
+        ],
+        axis=1
+    )
+
+    neural_output.to_csv(
+        PREDICTIONS_DIR / "neural_potential_outcomes.csv",
+        index=False
+    )
     
     print("------ Neural multi-treatment model End--------")
 
