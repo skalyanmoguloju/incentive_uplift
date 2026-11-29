@@ -64,6 +64,9 @@ def set_seed():
     np.random.seed(SEED)
     torch.manual_seed(SEED)
 
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(SEED)
+
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(SEED)
 
@@ -227,7 +230,8 @@ def main():
     print("------ Neural multi-treatment model Start--------")
     torch_data = create_torch_data(
         data,
-        batch_size=BATCH_SIZE
+        batch_size=BATCH_SIZE,
+        seed=SEED
     )
 
     device = torch.device(

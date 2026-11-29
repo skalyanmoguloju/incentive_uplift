@@ -39,7 +39,7 @@ def load_model_ready_data(model_ready_dir):
     }
 
 
-def create_torch_data(data, batch_size=256):
+def create_torch_data(data, batch_size=256, seed = 42):
     """Create normalized tensors and PyTorch DataLoaders."""
 
     features = torch.tensor(
@@ -110,10 +110,14 @@ def create_torch_data(data, batch_size=256):
         outcome_test
     )
 
+    train_generator = torch.Generator()
+    train_generator.manual_seed(seed)
+
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
-        shuffle=True
+        shuffle=True,
+        generator=train_generator
     )
 
     validation_loader = DataLoader(
