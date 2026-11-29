@@ -1,0 +1,5 @@
+model,test_accuracy,test_roc_auc,test_log_loss
+Logistic regression,0.6168,0.6726,0.6489
+LightGBM,0.6123,0.668,0.6582
+T-Learner,0.6229,0.6784,0.6465
+Neural uplift model,0.6219,0.6797,0.644
