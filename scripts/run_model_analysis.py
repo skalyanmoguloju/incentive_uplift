@@ -7,7 +7,6 @@ import pandas as pd
 import torch
 
 
-# Make the project root importable
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -16,24 +15,23 @@ from src.utility.data import (
     load_model_ready_data,
     create_torch_data,
 )
-from src.utility.evaluation import evaluate_binary_model
-from src.utility.uplift import (
-    add_treatment_recommendations,
-    evaluate_factual_potential_outcomes,
-    calculate_uplift,
-)
+
 from src.baselines.logistic_regression import (
     create_logistic_model_input,
     train_logistic_regression,
 )
+
 from src.baselines.lightgbm_model import train_lightgbm
+
 from src.baselines.t_learner import (
     train_t_learner,
     predict_potential_outcomes,
 )
+
 from src.models.multi_treatment_uplift import (
     MultiTreatmentUpliftModel,
 )
+
 from src.training.trainer import run
 
 
@@ -53,8 +51,15 @@ RESULTS_DIR = PROJECT_ROOT / "results"
 MODEL_RESULTS_DIR = RESULTS_DIR / "models"
 PREDICTIONS_DIR = RESULTS_DIR / "predictions"
 
-MODEL_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
+MODEL_RESULTS_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+PREDICTIONS_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
 
 
 def set_seed():
@@ -69,24 +74,12 @@ def set_seed():
         torch.cuda.manual_seed_all(SEED)
 
 
-def evaluate_and_print(name, results):
-    validation_metrics = results["validation_metrics"]
-    test_metrics = results["test_metrics"]
-
-    print(f"\n{name}")
-    print("Validation accuracy:", validation_metrics["accuracy"])
-    print("Validation ROC-AUC:", validation_metrics["roc_auc"])
-    print("Validation log loss:", validation_metrics["log_loss"])
-    print("Test accuracy:", test_metrics["accuracy"])
-    print("Test ROC-AUC:", test_metrics["roc_auc"])
-    print("Test log loss:", test_metrics["log_loss"])
-
-
 def main():
     set_seed()
 
-    # Load shared data
-    data = load_model_ready_data(MODEL_READY_DIR)
+    data = load_model_ready_data(
+        MODEL_READY_DIR
+    )
 
     features = data["features"]
     treatment = data["treatment"]
@@ -94,12 +87,9 @@ def main():
     split = data["split"]
 
     train_rows = split.eq("train")
-    validation_rows = split.eq("validation")
     test_rows = split.eq("test")
 
     y_train = outcome.loc[train_rows]
-    y_validation = outcome.loc[validation_rows]
-    y_test = outcome.loc[test_rows]
 
     test_row_ids = (
         data["training_table"]
@@ -109,8 +99,16 @@ def main():
 
     test_reference = pd.DataFrame({
         "row_id": test_row_ids,
-        "treatment": treatment.loc[test_rows].reset_index(drop=True),
-        "outcome": outcome.loc[test_rows].reset_index(drop=True),
+        "treatment": (
+            treatment
+            .loc[test_rows]
+            .reset_index(drop=True)
+        ),
+        "outcome": (
+            outcome
+            .loc[test_rows]
+            .reset_index(drop=True)
+        ),
     })
 
     test_reference.to_csv(
@@ -118,18 +116,15 @@ def main():
         index=False
     )
 
-    # ---------------------------------------------------------
     # Logistic Regression
-    # ---------------------------------------------------------
-
     print("------ Logistic Regression Start--------")
+
     logistic_input = create_logistic_model_input(
         features,
         treatment
     )
 
     logistic_X_train = logistic_input.loc[train_rows]
-    logistic_X_validation = logistic_input.loc[validation_rows]
     logistic_X_test = logistic_input.loc[test_rows]
 
     logistic_model = train_logistic_regression(
@@ -137,23 +132,19 @@ def main():
         y_train
     )
 
-    logistic_results = evaluate_binary_model(
-        model=logistic_model,
-        X_validation=logistic_X_validation,
-        y_validation=y_validation,
-        X_test=logistic_X_test,
-        y_test=y_test
+    logistic_probability = (
+        logistic_model
+        .predict_proba(logistic_X_test)[:, 1]
     )
 
-    evaluate_and_print(
-        "Logistic Regression",
-        logistic_results
-    )
+    logistic_prediction = (
+        logistic_probability >= 0.5
+    ).astype(int)
 
     logistic_predictions = pd.DataFrame({
         "row_id": test_row_ids,
-        "probability": logistic_results["test_probability"],
-        "prediction": logistic_results["test_prediction"],
+        "probability": logistic_probability,
+        "prediction": logistic_prediction,
     })
 
     logistic_predictions.to_csv(
@@ -161,16 +152,13 @@ def main():
         index=False
     )
 
-
     print("------ Logistic Regression End--------")
 
-    # ---------------------------------------------------------
     # LightGBM
-    # ---------------------------------------------------------
-
     print("------ LightGBM Start--------")
+
     lightgbm_parameters = {
-         "n_estimators": 200,
+        "n_estimators": 200,
         "learning_rate": 0.05,
         "num_leaves": 31,
         "random_state": SEED,
@@ -183,36 +171,31 @@ def main():
         model_parameters=lightgbm_parameters
     )
 
-    lightgbm_results = evaluate_binary_model(
-        model=lightgbm_model,
-        X_validation=logistic_X_validation,
-        y_validation=y_validation,
-        X_test=logistic_X_test,
-        y_test=y_test
+    lightgbm_probability = (
+        lightgbm_model
+        .predict_proba(logistic_X_test)[:, 1]
     )
 
-    evaluate_and_print(
-        "LightGBM",
-        lightgbm_results
-    )
+    lightgbm_prediction = (
+        lightgbm_probability >= 0.5
+    ).astype(int)
 
     lightgbm_predictions = pd.DataFrame({
         "row_id": test_row_ids,
-        "probability": lightgbm_results["test_probability"],
-        "prediction": lightgbm_results["test_prediction"],
+        "probability": lightgbm_probability,
+        "prediction": lightgbm_prediction,
     })
 
     lightgbm_predictions.to_csv(
         PREDICTIONS_DIR / "lightgbm_predictions.csv",
         index=False
     )
+
     print("------ LightGBM End--------")
 
-    # ---------------------------------------------------------
     # T-Learner
-    # ---------------------------------------------------------
-
     print("------ T-Learner Start--------")
+
     t_learner_models = train_t_learner(
         features=features,
         treatment=treatment,
@@ -229,49 +212,28 @@ def main():
         )
     )
 
-    t_learner_potential_outcomes = calculate_uplift(
-        t_learner_potential_outcomes
-    )
-
-    t_learner_potential_outcomes = (
-        add_treatment_recommendations(
-            t_learner_potential_outcomes
-        )
-    )
-
-    t_learner_metrics = (
-        evaluate_factual_potential_outcomes(
-            potential_outcomes=t_learner_potential_outcomes,
-            test_outcomes=y_test,
-            test_treatments=treatment.loc[test_rows]
-        )
-    )
-
-    print("\nT-Learner")
-    print("Test accuracy:", t_learner_metrics["accuracy"])
-    print("Test ROC-AUC:", t_learner_metrics["roc_auc"])
-    print("Test log loss:", t_learner_metrics["log_loss"])
-
     t_learner_output = pd.concat(
         [
             test_row_ids.to_frame(),
-            t_learner_potential_outcomes.reset_index(drop=True)
+            t_learner_potential_outcomes
+            .reset_index(drop=True)
         ],
         axis=1
     )
 
     t_learner_output.to_csv(
-        PREDICTIONS_DIR / "t_learner_potential_outcomes.csv",
+        PREDICTIONS_DIR
+        / "t_learner_potential_outcomes.csv",
         index=False
     )
 
     print("------ T-Learner End--------")
-    # ---------------------------------------------------------
+
     # Neural multi-treatment model
-    # ---------------------------------------------------------
+    print(
+        "------ Neural multi-treatment model Start--------"
+    )
 
-
-    print("------ Neural multi-treatment model Start--------")
     torch_data = create_torch_data(
         data,
         batch_size=BATCH_SIZE,
@@ -286,6 +248,8 @@ def main():
 
     neural_model = MultiTreatmentUpliftModel(
         input_features=features.shape[1],
+        hidden_features=64,
+        representation_features=32,
         n_treatments=N_TREATMENTS
     ).to(device)
 
@@ -301,7 +265,7 @@ def main():
         / "base_multi_treatment_best.pt"
     )
 
-    neural_model, history = run(
+    neural_model, _ = run(
         model=neural_model,
         train_loader=torch_data["train_loader"],
         validation_loader=torch_data["validation_loader"],
@@ -312,7 +276,6 @@ def main():
         checkpoint_path=checkpoint_path
     )
 
-    # Generate neural potential outcomes
     neural_model.eval()
 
     with torch.no_grad():
@@ -334,51 +297,25 @@ def main():
         ]
     )
 
-    neural_potential_outcomes = calculate_uplift(
-        neural_potential_outcomes
-    )
-
-    neural_potential_outcomes = (
-        add_treatment_recommendations(
-            neural_potential_outcomes
-        )
-    )
-
-    neural_metrics = (
-        evaluate_factual_potential_outcomes(
-            potential_outcomes=neural_potential_outcomes,
-            test_outcomes=outcome.loc[test_rows],
-            test_treatments=treatment.loc[test_rows]
-        )
-    )
-
-    neural_potential_outcomes.to_csv(
-        PREDICTIONS_DIR
-        / "neural_potential_outcomes.csv",
-        index=False
-    )
-
-    print("\nNeural multi-treatment model")
-    print("Test accuracy:", neural_metrics["accuracy"])
-    print("Test ROC-AUC:", neural_metrics["roc_auc"])
-    print("Test log loss:", neural_metrics["log_loss"])
-
     neural_output = pd.concat(
         [
             test_row_ids.to_frame(),
-            neural_potential_outcomes.reset_index(drop=True)
+            neural_potential_outcomes
         ],
         axis=1
     )
 
     neural_output.to_csv(
-        PREDICTIONS_DIR / "neural_potential_outcomes.csv",
+        PREDICTIONS_DIR
+        / "neural_potential_outcomes.csv",
         index=False
     )
-    
-    print("------ Neural multi-treatment model End--------")
 
-    print("\nAll model analysis completed.")
+    print(
+        "------ Neural multi-treatment model End--------"
+    )
+
+    print("\nModel training and prediction saving completed.")
 
 
 if __name__ == "__main__":
