@@ -64,23 +64,3 @@ def predict_potential_outcomes(
         )[:, 1]
 
     return potential_outcomes
-
-
-def calculate_uplift(potential_outcomes):
-    """Calculate uplift relative to treatment 0."""
-
-    control_probability = potential_outcomes[
-        "probability_treatment_0"
-    ]
-
-    for arm in [1, 2, 3]:
-        potential_outcomes[
-            f"uplift_treatment_{arm}"
-        ] = (
-            potential_outcomes[
-                f"probability_treatment_{arm}"
-            ]
-            - control_probability
-        )
-
-    return potential_outcomes
