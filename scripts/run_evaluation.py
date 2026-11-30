@@ -18,7 +18,9 @@ from src.utility.uplift import (
     evaluate_factual_potential_outcomes
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from src.utility.uplift_metrics import (
+    calculate_uplift_at_k
+)
 
 PREDICTIONS_DIR = (
     PROJECT_ROOT
@@ -212,6 +214,64 @@ def evaluate_uplift_models(prediction_files):
         ignore_index=True
     )
 
+def evaluate_uplift_at_10_percent(prediction_files):
+    """Evaluate the top 10% of customers by predicted uplift."""
+
+    test_reference = prediction_files[
+        "test_reference"
+    ]
+
+    uplift_results = []
+
+    for model_name in ["t_learner", "neural"]:
+        predictions = prediction_files[
+            model_name
+        ]
+
+        potential_outcomes = predictions.drop(
+            columns=["row_id"]
+        )
+
+        potential_outcomes = calculate_uplift(
+            potential_outcomes
+        )
+
+        prediction_table = pd.concat(
+            [
+                predictions["row_id"]
+                .reset_index(drop=True),
+                potential_outcomes
+                .reset_index(drop=True)
+            ],
+            axis=1
+        )
+
+        for treatment_arm in [1, 2, 3]:
+            result = calculate_uplift_at_k(
+                potential_outcomes=prediction_table,
+                test_reference=test_reference,
+                treatment_arm=treatment_arm,
+                fraction=0.10
+            )
+
+            result["model"] = model_name
+            uplift_results.append(result)
+
+    uplift_at_10_table = pd.DataFrame(
+        uplift_results
+    )
+
+    uplift_at_10_table.to_csv(
+        EVALUATION_DIR
+        / "uplift_at_10_percent.csv",
+        index=False
+    )
+
+    print("\nUplift-at-10%:")
+    print(uplift_at_10_table)
+
+    return uplift_at_10_table
+
 def main():
     prediction_files = load_prediction_files()
 
@@ -245,6 +305,10 @@ def main():
     uplift_summary.to_csv(
         EVALUATION_DIR / "uplift_summary.csv",
         index=False
+    )
+
+    evaluate_uplift_at_10_percent(
+        prediction_files
     )
 
 
