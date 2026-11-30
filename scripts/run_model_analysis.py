@@ -32,6 +32,10 @@ from src.models.multi_treatment_uplift import (
     MultiTreatmentUpliftModel,
 )
 
+from src.baselines.random_baseline import (
+    train_random_baseline,
+)
+
 from src.training.trainer import run
 
 
@@ -115,10 +119,7 @@ def main():
         PREDICTIONS_DIR / "test_reference.csv",
         index=False
     )
-
-    # Logistic Regression
-    print("------ Logistic Regression Start--------")
-
+    
     logistic_input = create_logistic_model_input(
         features,
         treatment
@@ -126,6 +127,41 @@ def main():
 
     logistic_X_train = logistic_input.loc[train_rows]
     logistic_X_test = logistic_input.loc[test_rows]
+
+    # Random baseline
+    print("------ Random baseline Start--------")
+
+    random_model = train_random_baseline(
+        X_train=logistic_X_train,
+        y_train=y_train
+    )
+
+    random_probability = (
+        random_model.predict_proba(
+            logistic_X_test
+        )[:, 1]
+    )
+
+    random_prediction = (
+        random_probability >= 0.5
+    ).astype(int)
+
+    random_predictions = pd.DataFrame({
+        "row_id": test_row_ids,
+        "probability": random_probability,
+        "prediction": random_prediction,
+    })
+
+    random_predictions.to_csv(
+        PREDICTIONS_DIR / "random_predictions.csv",
+        index=False
+    )
+
+    print("------ Random baseline End--------")
+
+    # Logistic Regression
+    print("------ Logistic Regression Start--------")
+
 
     logistic_model = train_logistic_regression(
         logistic_X_train,

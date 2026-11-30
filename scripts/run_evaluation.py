@@ -19,7 +19,8 @@ from src.utility.uplift import (
 )
 
 from src.utility.uplift_metrics import (
-    calculate_uplift_at_k
+    calculate_uplift_at_k,
+    calculate_curve_metrics
 )
 
 PREDICTIONS_DIR = (
@@ -47,6 +48,10 @@ def load_prediction_files():
         PREDICTIONS_DIR / "test_reference.csv"
     )
 
+    random_predictions = pd.read_csv(
+        PREDICTIONS_DIR / "random_predictions.csv"
+    )
+
     logistic_predictions = pd.read_csv(
         PREDICTIONS_DIR / "logistic_predictions.csv"
     )
@@ -65,6 +70,7 @@ def load_prediction_files():
 
     return {
         "test_reference": test_reference,
+        "random": random_predictions,
         "logistic": logistic_predictions,
         "lightgbm": lightgbm_predictions,
         "t_learner": t_learner_predictions,
@@ -101,7 +107,7 @@ def evaluate_saved_models(prediction_files):
     metrics = []
 
     # Logistic Regression and LightGBM
-    for model_name in ["logistic", "lightgbm"]:
+    for model_name in ["random", "logistic", "lightgbm"]:
         predictions = prediction_files[model_name]
 
         probability = predictions["probability"]
@@ -272,6 +278,70 @@ def evaluate_uplift_at_10_percent(prediction_files):
 
     return uplift_at_10_table
 
+def evaluate_auuc_and_qini(prediction_files):
+    """Calculate AUUC and Qini for each model and treatment."""
+
+    test_reference = prediction_files[
+        "test_reference"
+    ]
+
+    summaries = []
+    curves = []
+
+    for model_name in ["t_learner", "neural"]:
+        predictions = prediction_files[
+            model_name
+        ]
+
+        potential_outcomes = calculate_uplift(
+            predictions.drop(columns=["row_id"])
+        )
+
+        prediction_table = pd.concat(
+            [
+                predictions["row_id"]
+                .reset_index(drop=True),
+                potential_outcomes
+                .reset_index(drop=True)
+            ],
+            axis=1
+        )
+
+        for treatment_arm in [1, 2, 3]:
+            summary, curve = calculate_curve_metrics(
+                potential_outcomes=prediction_table,
+                test_reference=test_reference,
+                treatment_arm=treatment_arm
+            )
+
+            summary["model"] = model_name
+            summaries.append(summary)
+
+            curve["model"] = model_name
+            curve["treatment"] = treatment_arm
+            curves.append(curve)
+
+    summary_table = pd.DataFrame(summaries)
+    curve_table = pd.concat(
+        curves,
+        ignore_index=True
+    )
+
+    summary_table.to_csv(
+        EVALUATION_DIR / "auuc_qini_summary.csv",
+        index=False
+    )
+
+    curve_table.to_csv(
+        EVALUATION_DIR / "uplift_curves.csv",
+        index=False
+    )
+
+    print("\nAUUC and Qini summary:")
+    print(summary_table)
+
+    return summary_table, curve_table
+
 def main():
     prediction_files = load_prediction_files()
 
@@ -308,6 +378,10 @@ def main():
     )
 
     evaluate_uplift_at_10_percent(
+        prediction_files
+    )
+
+    evaluate_auuc_and_qini(
         prediction_files
     )
 
