@@ -294,7 +294,7 @@ def evaluate_auuc_and_qini(prediction_files):
     summaries = []
     curves = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[
             model_name
         ]
