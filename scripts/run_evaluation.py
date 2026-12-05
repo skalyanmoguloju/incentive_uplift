@@ -68,6 +68,11 @@ def load_prediction_files():
         PREDICTIONS_DIR / "neural_potential_outcomes.csv"
     )
 
+    weighted_neural_predictions = pd.read_csv(
+        PREDICTIONS_DIR
+        / "neural_weighted_potential_outcomes.csv"
+    )
+
     return {
         "test_reference": test_reference,
         "random": random_predictions,
@@ -75,6 +80,7 @@ def load_prediction_files():
         "lightgbm": lightgbm_predictions,
         "t_learner": t_learner_predictions,
         "neural": neural_predictions,
+        "neural_weighted": weighted_neural_predictions
     }
 
 
@@ -130,7 +136,7 @@ def evaluate_saved_models(prediction_files):
         })
 
     # T-Learner and neural model
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         potential_outcomes = (
             prediction_files[model_name]
             .drop(columns=["row_id"])
@@ -158,7 +164,7 @@ def evaluate_uplift_models(prediction_files):
 
     summaries = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[model_name]
 
         row_ids = predictions["row_id"]
@@ -229,7 +235,7 @@ def evaluate_uplift_at_10_percent(prediction_files):
 
     uplift_results = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[
             model_name
         ]

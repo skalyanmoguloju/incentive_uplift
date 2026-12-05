@@ -36,7 +36,10 @@ from src.baselines.random_baseline import (
     train_random_baseline,
 )
 
-from src.training.trainer import run
+from src.training.trainer import (
+    run,
+    weighted_factual_loss,
+)
 
 
 SEED = 42
@@ -294,7 +297,7 @@ def main():
         lr=0.001
     )
 
-    loss_function = torch.nn.BCEWithLogitsLoss()
+    loss_function = weighted_factual_loss
 
     checkpoint_path = (
         MODEL_RESULTS_DIR

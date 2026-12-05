@@ -77,36 +77,6 @@ def main():
         split.to_numpy()
     )
 
-    PROPENSITY_DIR.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    output_path = (
-        PROPENSITY_DIR
-        / "treatment_propensities.csv"
-    )
-
-    propensity_table.to_csv(
-        output_path,
-        index=False
-    )
-
-    print(
-        "Propensity table shape:",
-        propensity_table.shape
-    )
-
-    print(
-        "Propensity columns:",
-        propensity_columns
-    )
-
-    print(
-        "Saved to:",
-        output_path
-    )
-
 
     print("\nTreatment counts:")
     print(
@@ -140,6 +110,14 @@ def main():
         actual_treatments
     ]
 
+    propensity_table["assigned_propensity"] = (
+        assigned_propensity
+    )
+
+    propensity_table["sample_weight"] = (
+        1.0 / assigned_propensity
+    )
+
     print("\nAssigned-treatment propensity:")
     print("Minimum:", assigned_propensity.min())
     print("1% percentile:", np.quantile(assigned_propensity, 0.01))
@@ -151,6 +129,37 @@ def main():
     print(
         "Rows below 0.05:",
         int((assigned_propensity < 0.05).sum())
+    )
+
+
+    PROPENSITY_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    output_path = (
+        PROPENSITY_DIR
+        / "treatment_propensities.csv"
+    )
+
+    propensity_table.to_csv(
+        output_path,
+        index=False
+    )
+
+    print(
+        "Propensity table shape:",
+        propensity_table.shape
+    )
+
+    print(
+        "Propensity columns:",
+        propensity_columns
+    )
+
+    print(
+        "Saved to:",
+        output_path
     )
 
 if __name__ == "__main__":
