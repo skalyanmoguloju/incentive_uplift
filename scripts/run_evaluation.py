@@ -8,19 +8,21 @@ from sklearn.metrics import (
     log_loss
 )
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.utility.uplift import (
     calculate_uplift,
     add_treatment_recommendations,
-    evaluate_factual_potential_outcomes
 )
 
 from src.utility.uplift_metrics import (
     calculate_uplift_at_k,
     calculate_curve_metrics
+)
+
+from src.utility.evaluation import (
+    evaluate_potential_outcomes,
 )
 
 PREDICTIONS_DIR = (
@@ -68,6 +70,11 @@ def load_prediction_files():
         PREDICTIONS_DIR / "neural_potential_outcomes.csv"
     )
 
+    weighted_neural_predictions = pd.read_csv(
+        PREDICTIONS_DIR
+        / "neural_weighted_potential_outcomes.csv"
+    )
+
     return {
         "test_reference": test_reference,
         "random": random_predictions,
@@ -75,6 +82,7 @@ def load_prediction_files():
         "lightgbm": lightgbm_predictions,
         "t_learner": t_learner_predictions,
         "neural": neural_predictions,
+        "neural_weighted": weighted_neural_predictions
     }
 
 
@@ -130,17 +138,16 @@ def evaluate_saved_models(prediction_files):
         })
 
     # T-Learner and neural model
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         potential_outcomes = (
             prediction_files[model_name]
             .drop(columns=["row_id"])
         )
 
         model_metrics = (
-            evaluate_factual_potential_outcomes(
+            evaluate_potential_outcomes(
                 potential_outcomes=potential_outcomes,
-                test_outcomes=y_test,
-                test_treatments=test_treatments
+                reference=reference
             )
         )
 
@@ -158,7 +165,7 @@ def evaluate_uplift_models(prediction_files):
 
     summaries = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[model_name]
 
         row_ids = predictions["row_id"]
@@ -229,7 +236,7 @@ def evaluate_uplift_at_10_percent(prediction_files):
 
     uplift_results = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[
             model_name
         ]
@@ -288,7 +295,7 @@ def evaluate_auuc_and_qini(prediction_files):
     summaries = []
     curves = []
 
-    for model_name in ["t_learner", "neural"]:
+    for model_name in ["t_learner", "neural", "neural_weighted"]:
         predictions = prediction_files[
             model_name
         ]

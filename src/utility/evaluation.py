@@ -4,6 +4,17 @@ from sklearn.metrics import (
     log_loss
 )
 
+import numpy as np
+import pandas as pd
+
+from src.utility.uplift import (
+    calculate_uplift,
+    evaluate_factual_potential_outcomes,
+)
+
+from src.utility.uplift_metrics import (
+    calculate_curve_metrics,
+)
 
 def evaluate_binary_model(
     model,
@@ -67,4 +78,61 @@ def evaluate_binary_model(
         "test_probability": test_probability,
         "test_prediction": test_prediction,
         "test_metrics": test_metrics,
+    }
+
+def evaluate_potential_outcomes(
+    potential_outcomes,
+    reference
+):
+    """Evaluate potential-outcome predictions on any data split."""
+
+    potential_outcomes = (
+        potential_outcomes
+        .reset_index(drop=True)
+    )
+
+    reference = (
+        reference
+        .reset_index(drop=True)
+    )
+
+    factual_metrics = (
+        evaluate_factual_potential_outcomes(
+            potential_outcomes=potential_outcomes,
+            test_outcomes=reference["outcome"],
+            test_treatments=reference["treatment"]
+        )
+    )
+
+    uplift_predictions = calculate_uplift(
+        potential_outcomes
+    )
+
+    prediction_table = pd.concat(
+        [
+            reference["row_id"],
+            uplift_predictions
+        ],
+        axis=1
+    )
+
+    auuc_values = []
+    qini_values = []
+
+    for treatment_arm in [1, 2, 3]:
+        summary, _ = calculate_curve_metrics(
+            potential_outcomes=prediction_table,
+            test_reference=reference,
+            treatment_arm=treatment_arm
+        )
+
+        auuc_values.append(summary["auuc"])
+        qini_values.append(summary["qini"])
+
+    return {
+        "accuracy": factual_metrics["accuracy"],
+        "roc_auc": factual_metrics["roc_auc"],
+        "log_loss": factual_metrics["log_loss"],
+        "mean_auuc": float(np.mean(auuc_values)),
+        "mean_qini": float(np.mean(qini_values)),
     }

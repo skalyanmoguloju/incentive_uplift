@@ -39,7 +39,12 @@ def load_model_ready_data(model_ready_dir):
     }
 
 
-def create_torch_data(data, batch_size=256, seed = 42):
+def create_torch_data(
+    data,
+    batch_size=256,
+    seed=42,
+    sample_weights=None,
+):
     """Create normalized tensors and PyTorch DataLoaders."""
 
     features = torch.tensor(
@@ -56,6 +61,12 @@ def create_torch_data(data, batch_size=256, seed = 42):
         data["outcome"].to_numpy(),
         dtype=torch.float32
     ).reshape(-1, 1)
+
+    if sample_weights is not None:
+        sample_weights = torch.tensor(
+            sample_weights,
+            dtype=torch.float32
+        )
 
     split = data["split"]
 
@@ -92,23 +103,53 @@ def create_torch_data(data, batch_size=256, seed = 42):
     outcome_validation = outcome[validation_mask]
     outcome_test = outcome[test_mask]
 
-    train_dataset = TensorDataset(
-        X_train,
-        treatment_train,
-        outcome_train
-    )
+    if sample_weights is not None:
+        sample_weights_train = sample_weights[train_mask]
+        sample_weights_validation = sample_weights[validation_mask]
+        sample_weights_test = sample_weights[test_mask]
 
-    validation_dataset = TensorDataset(
-        X_validation,
-        treatment_validation,
-        outcome_validation
-    )
 
-    test_dataset = TensorDataset(
-        X_test,
-        treatment_test,
-        outcome_test
-    )
+
+    if sample_weights is not None:
+        train_dataset = TensorDataset(
+            X_train,
+            treatment_train,
+            outcome_train,
+            sample_weights_train
+        )
+
+        validation_dataset = TensorDataset(
+            X_validation,
+            treatment_validation,
+            outcome_validation,
+            sample_weights_validation
+        )
+
+        test_dataset = TensorDataset(
+            X_test,
+            treatment_test,
+            outcome_test,
+            sample_weights_test
+        )
+
+    else:
+        train_dataset = TensorDataset(
+            X_train,
+            treatment_train,
+            outcome_train
+        )
+
+        validation_dataset = TensorDataset(
+            X_validation,
+            treatment_validation,
+            outcome_validation
+        )
+
+        test_dataset = TensorDataset(
+            X_test,
+            treatment_test,
+            outcome_test
+        )
 
     train_generator = torch.Generator()
     train_generator.manual_seed(seed)

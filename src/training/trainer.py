@@ -1,6 +1,6 @@
 import copy
 import torch
-
+import torch.nn.functional as F
 
 def _get_device(model, device=None):
     """Use the provided device or the device where the model already exists."""
@@ -9,6 +9,56 @@ def _get_device(model, device=None):
 
     return next(model.parameters()).device
 
+def _calculate_batch_loss(
+    loss_function,
+    observed_logits,
+    batch_outcome,
+    batch_weight=None
+):
+    loss_values = loss_function(
+        observed_logits,
+        batch_outcome,
+        batch_weight
+    ).reshape(-1)
+
+    return loss_values.mean()
+
+def _prepare_batch(batch, device):
+    batch_weight = None
+
+    if len(batch) == 3:
+        (
+            batch_features,
+            batch_treatment,
+            batch_outcome
+        ) = batch
+
+    elif len(batch) == 4:
+        (
+            batch_features,
+            batch_treatment,
+            batch_outcome,
+            batch_weight
+        ) = batch
+
+    else:
+        raise ValueError(
+            f"Unexpected batch length: {len(batch)}"
+        )
+
+    batch_features = batch_features.to(device)
+    batch_treatment = batch_treatment.to(device)
+    batch_outcome = batch_outcome.to(device)
+
+    if batch_weight is not None:
+        batch_weight = batch_weight.to(device)
+
+    return (
+        batch_features,
+        batch_treatment,
+        batch_outcome,
+        batch_weight
+    )
 
 def train(
     model,
@@ -25,17 +75,24 @@ def train(
     total_loss = 0.0
     total_rows = 0
 
-    for batch_features, batch_treatment, batch_outcome in data_loader:
-        # Moving the batch input to device
-        batch_features = batch_features.to(device)
-        batch_treatment = batch_treatment.to(device)
-        batch_outcome = batch_outcome.to(device)
+    for batch in data_loader:
+        (
+            batch_features,
+            batch_treatment,
+            batch_outcome,
+            batch_weight
+        ) = _prepare_batch(
+            batch,
+            device
+        )
 
         # Setting the optimizer gradient to zer
         optimizer.zero_grad()
 
         # Executing the model to return the logits for each treatment
-        all_logits = model(batch_features)
+        all_logits = model(
+            batch_features
+        )
 
         # Logits matching the actual outcome
         observed_logits = all_logits.gather(
@@ -44,9 +101,11 @@ def train(
         )
 
         # Loss measurement
-        loss = loss_function(
-            observed_logits,
-            batch_outcome
+        loss = _calculate_batch_loss(
+            loss_function=loss_function,
+            observed_logits=observed_logits,
+            batch_outcome=batch_outcome,
+            batch_weight=batch_weight
         )
 
         # Back propagation to understand the weights to be updated
@@ -78,14 +137,21 @@ def validate(
     total_rows = 0
 
     with torch.no_grad():
-        for batch_features, batch_treatment, batch_outcome in data_loader:
-            # Moving the batch input to device
-            batch_features = batch_features.to(device)
-            batch_treatment = batch_treatment.to(device)
-            batch_outcome = batch_outcome.to(device)
+        for batch in data_loader:
+            (
+                batch_features,
+                batch_treatment,
+                batch_outcome,
+                batch_weight
+            ) = _prepare_batch(
+                batch,
+                device
+            )
 
             # Executing the model to return the logits for each treatment
-            all_logits = model(batch_features)
+            all_logits = model(
+                batch_features
+            )
 
             # Logits matching the actual outcome
             observed_logits = all_logits.gather(
@@ -94,9 +160,11 @@ def validate(
             )
 
             # Loss measurement
-            loss = loss_function(
-                observed_logits,
-                batch_outcome
+            loss = _calculate_batch_loss(
+                loss_function=loss_function,
+                observed_logits=observed_logits,
+                batch_outcome=batch_outcome,
+                batch_weight=batch_weight
             )
 
             batch_size = len(batch_features)
@@ -115,7 +183,8 @@ def run(
     loss_function,
     epochs,
     device=None,
-    checkpoint_path=None
+    checkpoint_path=None,
+    scheduler=None
 ):
     """Train the model and retain the version with the best validation loss."""
 
@@ -146,6 +215,9 @@ def run(
             device=device
         )
 
+        if scheduler is not None:
+            scheduler.step(validation_loss)
+
         history["training_loss"].append(training_loss)
         history["validation_loss"].append(validation_loss)
 
@@ -169,3 +241,22 @@ def run(
         model.load_state_dict(best_state_dict)
 
     return model, history
+
+def weighted_factual_loss(
+    observed_logits,
+    batch_outcome,
+    batch_weight=None
+):
+    row_losses = F.binary_cross_entropy_with_logits(
+        observed_logits,
+        batch_outcome,
+        reduction="none"
+    ).reshape(-1)
+
+    if batch_weight is not None:
+        row_losses = (
+            row_losses
+            * batch_weight
+        )
+
+    return row_losses.mean()
