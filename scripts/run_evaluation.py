@@ -8,19 +8,21 @@ from sklearn.metrics import (
     log_loss
 )
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.utility.uplift import (
     calculate_uplift,
     add_treatment_recommendations,
-    evaluate_factual_potential_outcomes
 )
 
 from src.utility.uplift_metrics import (
     calculate_uplift_at_k,
     calculate_curve_metrics
+)
+
+from src.utility.evaluation import (
+    evaluate_potential_outcomes,
 )
 
 PREDICTIONS_DIR = (
@@ -143,10 +145,9 @@ def evaluate_saved_models(prediction_files):
         )
 
         model_metrics = (
-            evaluate_factual_potential_outcomes(
+            evaluate_potential_outcomes(
                 potential_outcomes=potential_outcomes,
-                test_outcomes=y_test,
-                test_treatments=test_treatments
+                reference=reference
             )
         )
 
@@ -393,4 +394,5 @@ def main():
 
 
 if __name__ == "__main__":
+    print("Hek")
     main()
