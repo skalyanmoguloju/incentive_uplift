@@ -17,10 +17,6 @@ from src.utility.data import (
     create_torch_data,
 )
 
-from src.utility.offer_features import (
-    load_offer_features,
-)
-
 from src.utility.evaluation import (
     evaluate_potential_outcomes,
 )
@@ -52,20 +48,13 @@ EVALUATION_DIR = (
     / "evaluation"
 )
 
-PORTFOLIO_PATH = (
-    PROJECT_ROOT
-    / "data"
-    / "raw"
-    / "portfolio.json"
-)
-
 
 TUNING_CONFIGURATIONS = []
 
 trial_number = 1
 
 for scheduler_name in ["none", "plateau"]:
-    for seed in [42, 123, 2024]:
+    for seed in [42]:
         TUNING_CONFIGURATIONS.append(
             {
                 "trial": trial_number,
@@ -128,10 +117,7 @@ def create_validation_predictions(
 
     with torch.no_grad():
         validation_logits = model(
-            torch_data["X_validation"].to(device),
-            torch_data[
-                "treatment_offer_features_validation"
-            ].to(device)
+            torch_data["X_validation"].to(device)
         )
 
         validation_probabilities = torch.sigmoid(
@@ -156,28 +142,6 @@ def main():
         MODEL_READY_DIR
     )
 
-    offer_table = load_offer_features(
-        PORTFOLIO_PATH
-    )
-
-    offer_feature_columns = [
-        "reward",
-        "difficulty",
-        "duration",
-        "channel_count"
-    ]
-
-    treatment_offer_features = torch.tensor(
-        offer_table[
-            offer_feature_columns
-        ].to_numpy(),
-        dtype=torch.float32
-    )
-
-    print(
-        "Treatment offer features:",
-        treatment_offer_features.shape
-    )
 
     validation_reference = (
         create_validation_reference(data)
@@ -203,9 +167,6 @@ def main():
             data=data,
             batch_size=BATCH_SIZE,
             seed=configuration["seed"],
-            treatment_offer_features=(
-                treatment_offer_features
-            )
         )
 
         model = MultiTreatmentUpliftModel(
@@ -216,7 +177,6 @@ def main():
             dropout_rate=0.0,
             treatment_embedding_features=0,
             tower_hidden_features=32,
-            offer_features=4
         ).to(device)
 
         if configuration["optimizer"] == "adam":

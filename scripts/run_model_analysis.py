@@ -289,7 +289,10 @@ def main():
         input_features=features.shape[1],
         hidden_features=64,
         representation_features=32,
-        n_treatments=N_TREATMENTS
+        n_treatments=N_TREATMENTS,
+        dropout_rate=0.0,
+        treatment_embedding_features=0,
+        tower_hidden_features=32
     ).to(device)
 
     optimizer = torch.optim.Adam(

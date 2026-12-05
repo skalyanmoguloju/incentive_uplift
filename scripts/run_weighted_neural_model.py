@@ -128,7 +128,12 @@ def main():
 
     weighted_model = MultiTreatmentUpliftModel(
         input_features=data["features"].shape[1],
-        n_treatments=N_TREATMENTS
+        hidden_features=64,
+        representation_features=32,
+        n_treatments=N_TREATMENTS,
+        dropout_rate=0.0,
+        treatment_embedding_features=0,
+        tower_hidden_features=32,
     ).to(device)
 
     optimizer = torch.optim.Adam(

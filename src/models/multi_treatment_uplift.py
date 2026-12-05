@@ -11,16 +11,13 @@ class MultiTreatmentUpliftModel(nn.Module):
         n_treatments=4,
         dropout_rate=0.0,
         treatment_embedding_features=0,
-        tower_hidden_features=0,
-        offer_features=0
+        tower_hidden_features=0
     ):
         super().__init__()
 
         self.treatment_embedding_features = (
             treatment_embedding_features
         )
-
-        self.offer_features = offer_features
 
         # Adding layers to the neural network with activation functions to add non-linearity
         self.shared_network = nn.Sequential(
@@ -49,7 +46,6 @@ class MultiTreatmentUpliftModel(nn.Module):
         tower_input_features = (
             representation_features
             + treatment_embedding_features
-            + offer_features
         )
 
         # Treatment towers for each treatment
@@ -84,21 +80,11 @@ class MultiTreatmentUpliftModel(nn.Module):
 
     def forward(
         self,
-        features,
-        treatment_offer_features=None
+        features
     ):
         representation = self.shared_network(
             features
         )
-
-        if (
-            self.offer_features > 0
-            and treatment_offer_features is None
-        ):
-            raise ValueError(
-                "treatment_offer_features are required "
-                "when offer_features > 0."
-            )
 
         treatment_outputs = []
 
@@ -127,19 +113,6 @@ class MultiTreatmentUpliftModel(nn.Module):
 
                 tower_inputs.append(
                     treatment_embedding
-                )
-
-            if treatment_offer_features is not None:
-                offer_features_for_treatment = (
-                    treatment_offer_features[
-                        :,
-                        treatment_index,
-                        :
-                    ]
-                )
-
-                tower_inputs.append(
-                    offer_features_for_treatment
                 )
 
             tower_input = torch.cat(

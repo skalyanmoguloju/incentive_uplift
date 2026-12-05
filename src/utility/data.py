@@ -44,7 +44,6 @@ def create_torch_data(
     batch_size=256,
     seed=42,
     sample_weights=None,
-    treatment_offer_features=None
 ):
     """Create normalized tensors and PyTorch DataLoaders."""
 
@@ -69,38 +68,11 @@ def create_torch_data(
             dtype=torch.float32
         )
 
-    if treatment_offer_features is not None:
-        if hasattr(
-            treatment_offer_features,
-            "to_numpy"
-        ):
-            treatment_offer_features = (
-                treatment_offer_features.to_numpy()
-            )
-
-        treatment_offer_features = torch.tensor(
-            treatment_offer_features,
-            dtype=torch.float32
-        )
-
-        if treatment_offer_features.shape != (4, 4):
-            raise ValueError(
-                "Expected treatment offer features "
-                "with shape (4, 4)."
-            )
-
     split = data["split"]
 
     train_mask = split.eq("train").to_numpy()
     validation_mask = split.eq("validation").to_numpy()
     test_mask = split.eq("test").to_numpy()
-
-    if treatment_offer_features is not None:
-        all_treatment_offer_features = (
-            treatment_offer_features
-            .unsqueeze(0)
-            .repeat(len(features), 1, 1)
-        )
 
     # Calculate normalization values using training data only
     training_mean = features[train_mask].mean(dim=0, keepdim=True)
@@ -131,62 +103,16 @@ def create_torch_data(
     outcome_validation = outcome[validation_mask]
     outcome_test = outcome[test_mask]
 
-    if treatment_offer_features is not None:
-        treatment_offer_features_train = (
-            all_treatment_offer_features[
-                train_mask
-            ]
-        )
-
-        treatment_offer_features_validation = (
-            all_treatment_offer_features[
-                validation_mask
-            ]
-        )
-
-        treatment_offer_features_test = (
-            all_treatment_offer_features[
-                test_mask
-            ]
-        )
-
     if sample_weights is not None:
         sample_weights_train = sample_weights[train_mask]
         sample_weights_validation = sample_weights[validation_mask]
         sample_weights_test = sample_weights[test_mask]
 
-    if (
-        treatment_offer_features is not None
-        and sample_weights is None
-    ):
+
+
+    if sample_weights is not None:
         train_dataset = TensorDataset(
             X_train,
-            treatment_offer_features_train,
-            treatment_train,
-            outcome_train
-        )
-
-        validation_dataset = TensorDataset(
-            X_validation,
-            treatment_offer_features_validation,
-            treatment_validation,
-            outcome_validation
-        )
-
-        test_dataset = TensorDataset(
-            X_test,
-            treatment_offer_features_test,
-            treatment_test,
-            outcome_test
-        )
-
-    elif (
-        treatment_offer_features is not None
-        and sample_weights is not None
-    ):
-        train_dataset = TensorDataset(
-            X_train,
-            treatment_offer_features_train,
             treatment_train,
             outcome_train,
             sample_weights_train
@@ -194,7 +120,6 @@ def create_torch_data(
 
         validation_dataset = TensorDataset(
             X_validation,
-            treatment_offer_features_validation,
             treatment_validation,
             outcome_validation,
             sample_weights_validation
@@ -202,51 +127,28 @@ def create_torch_data(
 
         test_dataset = TensorDataset(
             X_test,
-            treatment_offer_features_test,
             treatment_test,
             outcome_test,
             sample_weights_test
-        )
-
-    elif sample_weights is None:
-        train_dataset = TensorDataset(
-            X_train,
-            treatment_train,
-            outcome_train
-        )
-
-        validation_dataset = TensorDataset(
-            X_validation,
-            treatment_validation,
-            outcome_validation
-        )
-
-        test_dataset = TensorDataset(
-            X_test,
-            treatment_test,
-            outcome_test
         )
 
     else:
         train_dataset = TensorDataset(
             X_train,
             treatment_train,
-            outcome_train,
-            sample_weights_train
+            outcome_train
         )
 
         validation_dataset = TensorDataset(
             X_validation,
             treatment_validation,
-            outcome_validation,
-            sample_weights_validation
+            outcome_validation
         )
 
         test_dataset = TensorDataset(
             X_test,
             treatment_test,
-            outcome_test,
-            sample_weights_test
+            outcome_test
         )
 
     train_generator = torch.Generator()
@@ -289,21 +191,4 @@ def create_torch_data(
         "test_loader": test_loader,
         "training_mean": training_mean,
         "training_std": training_std,
-        "treatment_offer_features_train": (
-            treatment_offer_features_train
-            if treatment_offer_features is not None
-            else None
-        ),
-
-        "treatment_offer_features_validation": (
-            treatment_offer_features_validation
-            if treatment_offer_features is not None
-            else None
-        ),
-
-        "treatment_offer_features_test": (
-            treatment_offer_features_test
-            if treatment_offer_features is not None
-            else None
-        ),
     }

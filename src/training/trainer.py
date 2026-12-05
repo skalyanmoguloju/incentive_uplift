@@ -21,23 +21,12 @@ def _calculate_batch_loss(
         batch_weight
     ).reshape(-1)
 
-    if batch_weight is not None:
-        loss_values = (
-            loss_values
-            * batch_weight
-        )
-
     return loss_values.mean()
 
 def _prepare_batch(batch, device):
-    """Unpack old, weighted, and offer-feature batches."""
-
-    batch_treatment_offer_features = None
     batch_weight = None
 
     if len(batch) == 3:
-        # Old batch:
-        # features, treatment, outcome
         (
             batch_features,
             batch_treatment,
@@ -45,33 +34,8 @@ def _prepare_batch(batch, device):
         ) = batch
 
     elif len(batch) == 4:
-        if batch[1].ndim == 3:
-            # New offer-feature batch:
-            # features, treatment_offer_features,
-            # treatment, outcome
-            (
-                batch_features,
-                batch_treatment_offer_features,
-                batch_treatment,
-                batch_outcome
-            ) = batch
-        else:
-            # Old weighted batch:
-            # features, treatment, outcome, weight
-            (
-                batch_features,
-                batch_treatment,
-                batch_outcome,
-                batch_weight
-            ) = batch
-
-    elif len(batch) == 5:
-        # New weighted offer-feature batch:
-        # features, treatment_offer_features,
-        # treatment, outcome, weight
         (
             batch_features,
-            batch_treatment_offer_features,
             batch_treatment,
             batch_outcome,
             batch_weight
@@ -86,17 +50,11 @@ def _prepare_batch(batch, device):
     batch_treatment = batch_treatment.to(device)
     batch_outcome = batch_outcome.to(device)
 
-    if batch_treatment_offer_features is not None:
-        batch_treatment_offer_features = (
-            batch_treatment_offer_features.to(device)
-        )
-
     if batch_weight is not None:
         batch_weight = batch_weight.to(device)
 
     return (
         batch_features,
-        batch_treatment_offer_features,
         batch_treatment,
         batch_outcome,
         batch_weight
@@ -120,7 +78,6 @@ def train(
     for batch in data_loader:
         (
             batch_features,
-            batch_treatment_offer_features,
             batch_treatment,
             batch_outcome,
             batch_weight
@@ -129,20 +86,13 @@ def train(
             device
         )
 
-        batch_weight = None
-
-        if len(batch) == 4:
-            batch_weight = batch[3].to(device)
-        # Moving the batch input to device
-        batch_features = batch_features.to(device)
-        batch_treatment = batch_treatment.to(device)
-        batch_outcome = batch_outcome.to(device)
-
         # Setting the optimizer gradient to zer
         optimizer.zero_grad()
 
         # Executing the model to return the logits for each treatment
-        all_logits = model(batch_features)
+        all_logits = model(
+            batch_features
+        )
 
         # Logits matching the actual outcome
         observed_logits = all_logits.gather(
@@ -190,7 +140,6 @@ def validate(
         for batch in data_loader:
             (
                 batch_features,
-                batch_treatment_offer_features,
                 batch_treatment,
                 batch_outcome,
                 batch_weight
@@ -199,30 +148,10 @@ def validate(
                 device
             )
 
-            batch_features = batch_features.to(device)
-            batch_treatment = batch_treatment.to(device)
-            batch_outcome = batch_outcome.to(device)
-
-            batch_weight = None
-
-            if len(batch) == 4:
-                batch_weight = batch[3].to(device)
-
-            # Moving the batch input to device
-            batch_features = batch_features.to(device)
-            batch_treatment = batch_treatment.to(device)
-            batch_outcome = batch_outcome.to(device)
-
             # Executing the model to return the logits for each treatment
-            if batch_treatment_offer_features is None:
-                all_logits = model(
-                    batch_features
-                )
-            else:
-                all_logits = model(
-                    batch_features,
-                    batch_treatment_offer_features
-                )
+            all_logits = model(
+                batch_features
+            )
 
             # Logits matching the actual outcome
             observed_logits = all_logits.gather(
