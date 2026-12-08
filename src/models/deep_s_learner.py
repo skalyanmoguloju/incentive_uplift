@@ -1,6 +1,7 @@
 import copy
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -59,6 +60,89 @@ def validate(model, validation_loader, loss_function):
             total_rows += batch_rows
 
     return total_loss / total_rows
+
+
+def evaluate_validation_fit(model, validation_loader):
+    """Evaluate factual purchase predictions on validation data."""
+
+    model.eval()
+    probabilities = []
+    labels = []
+
+    with torch.no_grad():
+        for batch_features, _, batch_labels in validation_loader:
+            logits = model(batch_features)
+            probabilities.append(torch.sigmoid(logits).cpu())
+            labels.append(batch_labels.cpu())
+
+    probabilities = torch.cat(probabilities).numpy().reshape(-1)
+    labels = torch.cat(labels).numpy().reshape(-1)
+    predictions = (probabilities >= 0.5).astype(int)
+
+    accuracy = float(np.mean(predictions == labels))
+
+    clipped_probabilities = np.clip(probabilities, 1e-7, 1 - 1e-7)
+    validation_log_loss = float(
+        -np.mean(
+            labels * np.log(clipped_probabilities)
+            + (1 - labels) * np.log(1 - clipped_probabilities)
+        )
+    )
+
+    positive_count = labels.sum()
+    negative_count = len(labels) - positive_count
+    probability_ranks = pd.Series(probabilities).rank(method="average")
+    positive_rank_sum = probability_ranks[labels == 1].sum()
+    roc_auc = float(
+        (
+            positive_rank_sum
+            - positive_count * (positive_count + 1) / 2
+        )
+        / (positive_count * negative_count)
+    )
+
+    return {
+        "accuracy": accuracy,
+        "roc_auc": roc_auc,
+        "log_loss": validation_log_loss,
+    }
+
+
+def predict_potential_outcomes(model, test_features, row_ids):
+    """Predict each test customer's purchase probability under every arm."""
+
+    model.eval()
+    customer_features = test_features[:, :28]
+    treatment_probabilities = []
+
+    with torch.no_grad():
+        for treatment_id in range(4):
+            treatment_columns = torch.zeros(
+                (len(customer_features), 4),
+                dtype=customer_features.dtype,
+                device=customer_features.device,
+            )
+            treatment_columns[:, treatment_id] = 1
+            counterfactual_features = torch.cat(
+                [customer_features, treatment_columns],
+                dim=1,
+            )
+            probabilities = torch.sigmoid(
+                model(counterfactual_features)
+            )
+            treatment_probabilities.append(
+                probabilities.cpu().numpy().reshape(-1)
+            )
+
+    return pd.DataFrame(
+        {
+            "row_id": np.asarray(row_ids),
+            "probability_treatment_0": treatment_probabilities[0],
+            "probability_treatment_1": treatment_probabilities[1],
+            "probability_treatment_2": treatment_probabilities[2],
+            "probability_treatment_3": treatment_probabilities[3],
+        }
+    )
 
 
 def run_training(
