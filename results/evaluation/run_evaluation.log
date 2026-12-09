@@ -6,6 +6,7 @@ lightgbm shape: (1986, 3)
 t_learner shape: (1986, 5)
 neural shape: (1986, 5)
 neural_weighted shape: (1986, 10)
+deep_nn shape: (1986, 5)
 
 Model metrics:
              model  accuracy   roc_auc  log_loss
@@ -13,42 +14,53 @@ Model metrics:
 1         logistic  0.616818  0.672631  0.648888
 2         lightgbm  0.612286  0.668017  0.658233
 3        t_learner  0.622860  0.678403  0.646465
-4           neural  0.620342  0.672608  0.649333
-5  neural_weighted  0.620846  0.674108  0.649330
+4           neural  0.618832  0.672766  0.649271
+5  neural_weighted  0.620342  0.674037  0.649479
+6          deep_nn  0.621349  0.679926  0.642307
 
 Uplift summary:
-             model  recommended_treatment  customers  average_best_uplift
-0        t_learner                      1       1234             0.262331
-1        t_learner                      2        171             0.140092
-2        t_learner                      3        581             0.206247
-3           neural                      1       1971             0.286413
-4           neural                      3         15             0.113988
-5  neural_weighted                      1       1733             0.290362
-6  neural_weighted                      2        152             0.094365
-7  neural_weighted                      3        101             0.151427
+              model  recommended_treatment  customers  average_best_uplift
+0         t_learner                      1       1234             0.262331
+1         t_learner                      2        171             0.140092
+2         t_learner                      3        581             0.206247
+3            neural                      1       1940             0.284410
+4            neural                      2          2             0.111117
+5            neural                      3         44             0.122858
+6   neural_weighted                      1       1713             0.291516
+7   neural_weighted                      2        155             0.097655
+8   neural_weighted                      3        118             0.166226
+9           deep_nn                      1       1926             0.224266
+10          deep_nn                      2         15             0.065595
+11          deep_nn                      3         45             0.082220
 
 Uplift-at-10%:
-   treatment  fraction    k  ...  uplift_at_k  cumulative_gain            model
-0          1       0.1  199  ...     0.443361       107.324674        t_learner
-1          2       0.1  199  ...     0.288462        71.171694        t_learner
-2          3       0.1  199  ...     0.257576        43.875755        t_learner
-3          1       0.1  199  ...     0.275414        47.919947           neural
-4          2       0.1  199  ...     0.296237        76.971625           neural
-5          3       0.1  199  ...     0.104342         8.924958           neural
-6          1       0.1  199  ...     0.303471        75.351365  neural_weighted
-7          2       0.1  199  ...     0.252177        76.971625  neural_weighted
-8          3       0.1  199  ...     0.118056        35.979135  neural_weighted
+    treatment  fraction    k  ...  uplift_at_k  cumulative_gain            model
+0           1       0.1  199  ...     0.443361       107.324674        t_learner
+1           2       0.1  199  ...     0.288462        71.171694        t_learner
+2           3       0.1  199  ...     0.257576        43.875755        t_learner
+3           1       0.1  199  ...     0.267273        43.378056           neural
+4           2       0.1  199  ...     0.329004        88.292384           neural
+5           3       0.1  199  ...     0.116819        17.748352           neural
+6           1       0.1  199  ...     0.309195        68.048325  neural_weighted
+7           2       0.1  199  ...     0.260884        74.595832  neural_weighted
+8           3       0.1  199  ...     0.172482        35.979135  neural_weighted
+9           1       0.1  199  ...     0.186032        47.119613          deep_nn
+10          2       0.1  199  ...     0.257037        24.561212          deep_nn
+11          3       0.1  199  ...     0.240798        84.971189          deep_nn
 
-[9 rows x 8 columns]
+[12 rows x 8 columns]
 
 AUUC and Qini summary:
-   treatment        auuc       qini  final_cumulative_gain            model
-0          1  228.101187  54.795716             346.610942        t_learner
-1          2  210.050927  61.107735             297.886385        t_learner
-2          3  175.856216  42.343665             267.025103        t_learner
-3          1  234.004248  60.698777             346.610942           neural
-4          2  204.774075  55.830882             297.886385           neural
-5          3  157.429056  23.916504             267.025103           neural
-6          1  237.156907  63.851435             346.610942  neural_weighted
-7          2  200.303512  51.360319             297.886385  neural_weighted
-8          3  161.901942  28.389390             267.025103  neural_weighted
+    treatment        auuc       qini  final_cumulative_gain            model
+0           1  228.101187  54.795716             346.610942        t_learner
+1           2  210.050927  61.107735             297.886385        t_learner
+2           3  175.856216  42.343665             267.025103        t_learner
+3           1  232.490449  59.184978             346.610942           neural
+4           2  204.980241  56.037048             297.886385           neural
+5           3  158.780209  25.267658             267.025103           neural
+6           1  239.084490  65.779018             346.610942  neural_weighted
+7           2  202.946526  54.003333             297.886385  neural_weighted
+8           3  161.335847  27.823295             267.025103  neural_weighted
+9           1  214.139232  40.833761             346.610942          deep_nn
+10          2  171.394360  22.451167             297.886385          deep_nn
+11          3  183.463192  49.950640             267.025103          deep_nn

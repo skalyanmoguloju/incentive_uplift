@@ -32,6 +32,13 @@ from src.models.multi_treatment_uplift import (
     MultiTreatmentUpliftModel,
 )
 
+from src.models.deep_s_learner import (
+    DeepSLearner,
+    prepare_s_learner_data,
+    run_training,
+    predict_potential_outcomes as predict_deep_s_learner_outcomes,
+)
+
 from src.baselines.random_baseline import (
     train_random_baseline,
 )
@@ -295,9 +302,10 @@ def main():
         tower_hidden_features=32
     ).to(device)
 
-    optimizer = torch.optim.Adam(
+    optimizer = torch.optim.AdamW(
         neural_model.parameters(),
-        lr=0.001
+        lr=0.001,
+        weight_decay=0.0005
     )
 
     loss_function = weighted_factual_loss
@@ -356,6 +364,68 @@ def main():
     print(
         "------ Neural multi-treatment model End--------"
     )
+
+    print("--------Deep S-Learner Start--------")
+    set_seed()
+
+    deep_s_learner_data = prepare_s_learner_data(
+        features=features,
+        treatment=treatment,
+        purchased=outcome,
+        split=split,
+        batch_size=BATCH_SIZE,
+        seed=SEED
+    )
+
+    deep_s_learner = DeepSLearner(
+        hidden_size_1=128,
+        hidden_size_2=64,
+        hidden_size_3=32,
+        dropout_rate=0.1
+    )
+
+    deep_optimizer = torch.optim.AdamW(
+        deep_s_learner.parameters(),
+        lr=0.001,
+        weight_decay=0.0001
+    )
+
+    deep_loss_function = torch.nn.BCEWithLogitsLoss()
+
+    deep_checkpoint_path = (
+        MODEL_RESULTS_DIR
+        / "deep_s_learner_best.pt"
+    )
+
+    deep_s_learner, _ = run_training(
+        model=deep_s_learner,
+        train_loader=(
+            deep_s_learner_data["train_loader"]
+        ),
+        validation_loader=(
+            deep_s_learner_data["validation_loader"]
+        ),
+        optimizer=deep_optimizer,
+        loss_function=deep_loss_function,
+        max_epochs=40,
+        early_stopping_patience=5,
+        checkpoint_path=deep_checkpoint_path
+    )
+
+    deep_nn_output = predict_deep_s_learner_outcomes(
+        model=deep_s_learner,
+        test_features=deep_s_learner_data["X_test"],
+        row_ids=test_row_ids
+    )
+
+    deep_nn_output.to_csv(
+        PREDICTIONS_DIR
+        / "deep_nn_potential_outcomes.csv",
+        index=False
+    )
+
+
+    print("--------Deep S-Learner End--------")
 
     print("\nModel training and prediction saving completed.")
 
