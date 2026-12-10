@@ -136,9 +136,10 @@ def main():
         tower_hidden_features=32,
     ).to(device)
 
-    optimizer = torch.optim.Adam(
+    optimizer = torch.optim.AdamW(
         weighted_model.parameters(),
-        lr=0.001
+        lr=0.001,
+        weight_decay=0.0005
     )
 
     checkpoint_path = (
