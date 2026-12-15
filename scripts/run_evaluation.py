@@ -75,6 +75,10 @@ def load_prediction_files():
         / "neural_weighted_potential_outcomes.csv"
     )
 
+    deep_nn_predictions = pd.read_csv(
+        PREDICTIONS_DIR / "deep_nn_potential_outcomes.csv"
+    )
+
     return {
         "test_reference": test_reference,
         "random": random_predictions,
@@ -82,7 +86,8 @@ def load_prediction_files():
         "lightgbm": lightgbm_predictions,
         "t_learner": t_learner_predictions,
         "neural": neural_predictions,
-        "neural_weighted": weighted_neural_predictions
+        "neural_weighted": weighted_neural_predictions,
+        "deep_nn": deep_nn_predictions,
     }
 
 
@@ -138,7 +143,12 @@ def evaluate_saved_models(prediction_files):
         })
 
     # T-Learner and neural model
-    for model_name in ["t_learner", "neural", "neural_weighted"]:
+    for model_name in [
+        "t_learner",
+        "neural",
+        "neural_weighted",
+        "deep_nn",
+    ]:
         potential_outcomes = (
             prediction_files[model_name]
             .drop(columns=["row_id"])
@@ -165,7 +175,12 @@ def evaluate_uplift_models(prediction_files):
 
     summaries = []
 
-    for model_name in ["t_learner", "neural", "neural_weighted"]:
+    for model_name in [
+        "t_learner",
+        "neural",
+        "neural_weighted",
+        "deep_nn",
+    ]:
         predictions = prediction_files[model_name]
 
         row_ids = predictions["row_id"]
@@ -236,7 +251,12 @@ def evaluate_uplift_at_10_percent(prediction_files):
 
     uplift_results = []
 
-    for model_name in ["t_learner", "neural", "neural_weighted"]:
+    for model_name in [
+        "t_learner",
+        "neural",
+        "neural_weighted",
+        "deep_nn",
+    ]:
         predictions = prediction_files[
             model_name
         ]
@@ -295,7 +315,12 @@ def evaluate_auuc_and_qini(prediction_files):
     summaries = []
     curves = []
 
-    for model_name in ["t_learner", "neural", "neural_weighted"]:
+    for model_name in [
+        "t_learner",
+        "neural",
+        "neural_weighted",
+        "deep_nn",
+    ]:
         predictions = prediction_files[
             model_name
         ]
